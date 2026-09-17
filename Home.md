@@ -7,6 +7,6 @@
 - [Getting started](Getting-Started): install `jig`, resolve and run a module, compile source modules, and look up published modules
 - [Tool arguments](Tool-Arguments): compose standard options for JDK tools and resolve for a target platform
 - [Source modules](Source-Modules): declare version, compilation, runtime access, annotation processing, and dependency integrity metadata
-- [Maven module namespace](Maven-Module-Namespace): map Java module names to Maven artifacts, serve the namespace, generate Maven reactors, and configure repositories
+- [Maven modules](Maven-Modules): map Java module names to Maven artifacts, serve the namespace, generate Maven reactors, and configure repositories
 - [Publishing modules](Publishing-Modules): assemble, install, and deploy module artifacts
 - [Command reference](Command-Reference): command forms and an overview of resolution options
