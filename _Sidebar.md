@@ -4,6 +4,6 @@
 - [Getting started](Getting-Started)
 - [Tool arguments](Tool-Arguments)
 - [Source modules](Source-Modules)
-- [Maven module namespace](Maven-Module-Namespace)
+- [Maven modules](Maven-Modules)
 - [Publishing modules](Publishing-Modules)
 - [Command reference](Command-Reference)
