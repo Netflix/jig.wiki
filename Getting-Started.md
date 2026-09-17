@@ -1,32 +1,4 @@
-# Getting started
-
-## Installation
-
-> [!NOTE]
-> Netflix engineers should use the internally bundled toolchain rather than installing this tool separately.
-
-Follow the `ja` [Installation Guide](https://github.com/Netflix/ja#installation) to install the bundled tools, including `jig`.
-
-For standalone use, `jar` and `jmod` artifacts for the tool are available on Maven Central.
-
-## Resolve, compile, and run a module
-
-Start with an application JAR already available locally:
-
-```sh
-jig --module-path /path/to/com.example.app.jar \
-  --module com.example.app \
-  --resolve-options module-path,module=main \
-  --write-argfile /path/to/launch.args
-
-java @/path/to/launch.args
-```
-
-The supplied JAR remains on the module path. Missing dependencies are resolved from Maven repositories using the versions recorded in their module descriptors.
-
-The generated argument file contains the resolved `--module-path` and the application's `--module` argument. It contains ordinary `java` options and can be combined with arguments supplied directly by the caller.
-
-### Complete an existing module path
+## Complete an existing module path
 
 For example, start with only the JUnit Jupiter root module:
 
@@ -45,7 +17,7 @@ The generated module path retains that JAR and adds its missing dependencies fro
 
 The root module's descriptor supplies the dependency versions, so the local module path does not need to contain them in advance.
 
-### Compile a source module incrementally
+## Compile a source module
 
 Suppose `src/com.example.app/module-info.java` declares the application's entry point:
 
@@ -65,15 +37,15 @@ mkdir -p "$output"
 
 jig --module-source-path src \
   -m com.example.app \
-  -r module-path,patch-module,module=main \
+  -r module-path,module \
   -w "$output/launch.args"
 
 java @"$output/launch.args"
 ```
 
-Because the requested `module-path` requires the module in binary form and `module-source-path` was not requested, the source module is compiled into managed output. Later invocations reuse unchanged output. An implementation change recompiles the affected source, while a declaration change recompiles the module. Module hashes prevent changes from unnecessarily crossing module boundaries.
+Because the requested `module-path` requires the module in binary form and `module-source-path` was not requested, the source module is compiled into a global cache location. Later invocations without changes to the sources reuse this cached output.
 
-The requested options determine how the current module is presented. Requesting only `module-path` produces one complete module-path entry:
+The requested options determine how the source module is presented. Requesting only `module-path` produces one complete module-path entry:
 
 ```sh
 jig --module-source-path src \
@@ -99,11 +71,11 @@ com.example.app/com.example.app.Main
 
 Both forms present the same module. The second avoids copying unchanged content into a new complete module. Classes, resources, and multi-release content are included in either form.
 
-Compilation warnings should be fixed, not hidden by incremental compilation. It enables all standard javac lint warnings and keeps them visible when it reuses existing output. Reused groups begin with `[diagnostics replayed from previous compilation]` so they can be distinguished from feedback about the current change. Use `--no-compile-diagnostics` when the warnings are not useful to the caller, or `--recompile` to check the complete source again.
+Compilation warnings from previous compilations are replayed prefixed with `[diagnostics replayed from previous compilation]` so they can be distinguished from feedback about the current change. Use `--no-compile-diagnostics` when the warnings are not useful to the caller, or `--recompile` to compile from source again.
 
 ### Compile with an external compiler
 
-Request both `module-path` and `module-source-path` to keep selected source modules as source input for an external compiler:
+Request both `module-path` and `module-source-path` to resolve dependencies, but keep selected source modules as source input for an external compiler:
 
 ```sh
 output=/path/to/output
@@ -125,7 +97,7 @@ java @"$output/launch.args" \
   --module com.example.app/com.example.app.Main
 ```
 
-The first invocation generates the options needed by `javac`, including direct `requires static` dependencies of the source modules and `requires static transitive` dependencies inherited along their readability paths, while `-d` is supplied directly to the compiler. The second invocation uses the compiled output as its input and generates the runtime options needed by `java`. Each invocation requests only the options consumed by the following command.
+The first invocation generates the options needed by `javac`, including direct `requires static` dependencies of the source modules and `requires static transitive` dependencies inherited along their readability paths The second invocation uses the compiled output as its input and generates the runtime options needed by `java`.
 
 ## Resolve published modules
 
@@ -137,9 +109,9 @@ jig --add-requires org.junit.platform.console@6.1.2 \
   -r module-path,add-modules
 ```
 
-Each `--add-requires` option adds a published root module. It may be repeated or combined with source modules and an existing module path. Transitive dependencies are resolved using the versions recorded in module descriptors.
+This flag may repeated or combined with source modules and an existing module path. Transitive dependencies are resolved using the versions recorded in module descriptors.
 
-`--add-modules` can also name a module that is not yet on the module path. Like an unversioned `requires` directive in a source module, it is resolved when another module in the graph declares a version for that module. A `requires static` directive can supply that version without selecting the static dependency itself. If no module supplies a version, use `--add-requires <module>@<version>` instead.
+`--add-modules` can also name a module that is not yet on the module path, when another module in the graph declares a version for that module. A `requires static` directive can supply that version without selecting the static dependency itself. If no module supplies a version, use `--add-requires <module>@<version>` instead.
 
 ## Look up a Maven artifact's module name
 
