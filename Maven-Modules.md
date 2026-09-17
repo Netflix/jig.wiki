@@ -1,5 +1,3 @@
-# Maven module namespace
-
 The module system identifies dependencies by Java module name, while Maven repositories locate artifacts by group and artifact coordinates. The module namespace maps between those identities so modules can be requested by name and version.
 
 Artifacts with an explicit module descriptor or `Automatic-Module-Name` retain that identity. When an artifact has no Java module name, a stable automatic-module name is derived without modifying the JAR.
