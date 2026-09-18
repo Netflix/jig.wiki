@@ -1,40 +1,33 @@
-The module system identifies dependencies by Java module name, while Maven repositories locate artifacts by group and artifact coordinates. The module namespace maps between those identities so modules can be requested by name and version.
+Java module descriptors identify dependencies by module name, but Maven repositories index artifacts by group ID and artifact ID. Neither system defines how to find a Maven artifact from its Java module name.
 
-Artifacts with an explicit module descriptor or `Automatic-Module-Name` retain that identity. When an artifact has no Java module name, a stable automatic-module name is derived without modifying the JAR.
+`jig` gives each module a well-known Maven coordinate derived from its module name. That coordinate provides a stable place to publish either the module itself or a relocation to the artifact that contains it.
 
-## Module location
+## Make a module locatable
 
-Maven group IDs and Java module names often share a reverse-DNS namespace, but a module name does not identify where that namespace ends or how the remainder maps to a Maven artifact ID.
+For a reverse-DNS module name, the **canonical module coordinate** is:
 
-Two coordinates are relevant:
+```text
+<module-namespace>:<complete-module-name>
+```
 
-- The **canonical module coordinate** is derived from module identity as `<namespace>:<module-name>`
-- The **canonical Maven coordinate** is the artifact's published location and may have a different group ID or artifact ID
+The module namespace is the top private domain at the beginning of the module name. For example, the namespace of `com.netflix.tools.ja` is `com.netflix`, giving it the canonical coordinate:
 
-The canonical module artifact ID is always the complete Java module name. Consumers request this stable coordinate, which either contains the artifact or redirects to its canonical Maven coordinate.
+```text
+com.netflix:com.netflix.tools.ja
+```
 
-Within a Java module name, `_` represents `-` in the corresponding Maven namespace. It is translated when deriving Maven group IDs and artifact-name candidates, but the canonical module artifact ID remains the exact Java module name.
+The complete module name is always used as the artifact ID. This makes the coordinate unambiguous and gives module-first tools a deterministic location to query.
 
-| Module name | Canonical module coordinate | Canonical Maven coordinate |
-|---|---|---|
-| `org.osgi.core` | `org.osgi:org.osgi.core` | `org.osgi:org.osgi.core` |
-| `org.slf4j` | `org.slf4j:org.slf4j` | `org.slf4j:slf4j-api` |
-| `com.fasterxml.jackson.databind` | `com.fasterxml:com.fasterxml.jackson.databind` | `com.fasterxml.jackson.core:jackson-databind` |
-| `com.github.some_author.library` | `com.github.some-author:com.github.some_author.library` | `com.github.some-author:library` |
+To ensure that a module is locatable, publish one of the following at its canonical coordinate:
 
-Module authors can establish the canonical location in either of two ways:
+- The module artifact itself
+- A Maven relocation POM pointing to the artifact's existing publication coordinate
 
-- Publish the artifact directly at its canonical module coordinate
-- Publish a Maven relocation POM from the canonical module coordinate to its canonical Maven coordinate
-
-When neither is possible, the next-best convention is to use the complete module name as the artifact ID at the canonical Maven coordinate. For example, `org.eclipse.sisu:org.eclipse.sisu.plexus` unambiguously identifies module `org.eclipse.sisu.plexus` when the group ID belongs to that module's namespace.
-
-Existing artifacts may use other Maven naming conventions. As a compatibility fallback, likely coordinates, published BOMs, and known ecosystem aliases are searched and the resulting module identity is verified. Successful locations are exposed at the canonical module coordinate and retained in the local Maven repository.
-
-A relocation POM makes the mapping explicit:
+For example, module `org.slf4j` is published as `org.slf4j:slf4j-api`. A relocation at the canonical coordinate `org.slf4j:org.slf4j` makes that relationship explicit:
 
 ```xml
 <project>
+  <modelVersion>4.0.0</modelVersion>
   <groupId>org.slf4j</groupId>
   <artifactId>org.slf4j</artifactId>
   <version>1.0.0</version>
@@ -48,17 +41,88 @@ A relocation POM makes the mapping explicit:
 </project>
 ```
 
-A relocation published at the earliest applicable version can direct later versions without requiring a relocation POM for every release.
+Because the relocation does not specify a target version, a relocation published at the earliest applicable version can locate later versions of the module. A separate relocation is not required for every release.
 
-## Serve the module namespace
+| Module name | Canonical module coordinate | Published artifact coordinate |
+|---|---|---|
+| `org.osgi.core` | `org.osgi:org.osgi.core` | `org.osgi:org.osgi.core` |
+| `org.slf4j` | `org.slf4j:org.slf4j` | `org.slf4j:slf4j-api` |
+| `com.fasterxml.jackson.databind` | `com.fasterxml:com.fasterxml.jackson.databind` | `com.fasterxml.jackson.core:jackson-databind` |
+| `com.github.some_author.library` | `com.github.some-author:com.github.some_author.library` | `com.github.some-author:library` |
 
-Start a Maven repository proxy for the canonical module namespace:
+For namespaces based on code-host ownership, the account name is part of the namespace. For example, `com.github.some_author` maps to the Maven namespace `com.github.some-author`; `_` in a Java module name represents `-` in the corresponding Maven namespace.
+
+When no artifact or relocation has been published at the canonical coordinate, `jig` searches likely artifact coordinates, published BOMs, and a small set of ecosystem aliases. Any candidate is checked against the requested module identity. This fallback supports existing publications, but authors should publish at the canonical coordinate or place a relocation there rather than depend on inference.
+
+### Inspect module location
+
+Use `--verbose` to see how a module name is mapped to a published artifact:
+
+```sh
+jig --verbose --add-requires org.slf4j@2.0.17
+```
+
+With an empty local repository, the location portion of the trace is:
+
+```text
+[resolve org.slf4j@2.0.17 canonical resource org.slf4j:org.slf4j:pom:2.0.17]
+[resolve org.slf4j@2.0.17 locate org.slf4j http get https://repo.maven.apache.org/maven2/org/slf4j/org.slf4j/maven-metadata.xml]
+[resolve org.slf4j@2.0.17 locate org.slf4j http probe https://repo.maven.apache.org/maven2/org/slf4j/org.slf4j/2.0.17/org.slf4j-2.0.17.jar]
+[resolve org.slf4j@2.0.17 locate org.slf4j http probe https://repo.maven.apache.org/maven2/org/slf4j/slf4j/2.0.17/slf4j-2.0.17.jar]
+[resolve org.slf4j@2.0.17 locate org.slf4j http get https://repo.maven.apache.org/maven2/org/slf4j/bom/2.0.17/bom-2.0.17.pom]
+[resolve org.slf4j@2.0.17 locate org.slf4j http get https://repo.maven.apache.org/maven2/org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.pom]
+[resolve org.slf4j@2.0.17 locate org.slf4j locate module org.slf4j batch-probing bom org.slf4j:slf4j-bom]
+[resolve org.slf4j@2.0.17 locate org.slf4j http probe https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar]
+[resolve org.slf4j@2.0.17 locate org.slf4j locate module org.slf4j -> org.slf4j:slf4j-api (bom org.slf4j:slf4j-bom)]
+[resolve org.slf4j@2.0.17 locate org.slf4j locate org.slf4j -> org.slf4j:slf4j-api]
+[resolve org.slf4j@2.0.17 map org.slf4j:org.slf4j:pom:2.0.17 -> org.slf4j:slf4j-api:jar:2.0.17]
+```
+
+Here `jig` first checks the canonical coordinate, then tries artifact-name conventions and the namespace's likely BOMs. The `slf4j-bom` identifies `org.slf4j:slf4j-api`; after verifying that artifact's module identity, `jig` maps the canonical coordinate to it.
+
+The exact probes depend on repository contents and locally cached locations. A cached lookup may contain only the final mapping.
+
+## Look up an artifact's module name
+
+Use `--lookup-module` to find the module name assigned to a Maven artifact:
+
+```sh
+jig --lookup-module \
+  pkg:maven/org.apache.commons/commons-configuration2@2.15.1
+```
+
+```text
+org.apache.commons.configuration2
+```
+
+A name declared by `module-info.class` or `Automatic-Module-Name` is used unchanged. Module authors can use either mechanism to choose the module name; publishing the artifact or a relocation at its canonical coordinate makes that name locatable.
+
+For an older JAR without an explicit name, `jig` uses a name established by a later release of the same artifact. This allows releases before modularization to retain the module's current name.
+
+If no release declares a name, `jig` uses a valid OSGi `Bundle-SymbolicName` or derives a name from the Maven group ID and artifact ID. Coordinate-derived names follow rules [similar to the JDK's automatic-module naming](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/module/ModuleFinder.html#automatic-modules-heading) and remove repeated prefixes:
+
+| Maven coordinate | Derived module name |
+|---|---|
+| `com.netflix.spectator:spectator-api` | `com.netflix.spectator.api` |
+| `org.ow2.asm:asm` | `org.ow2.asm` |
+| `org.apache.commons:commons-lang3` | `org.apache.commons.lang3` |
+| `javax.annotation:jsr-275` | `javax.annotation.jsr275` |
+
+The JAR is not modified. A result is returned only when the artifact can subsequently be located by that module name.
+
+## Use module coordinates with Maven tools
+
+Maven clients cannot perform the module-to-artifact location process described above. `jig maven serve` exposes that process as a Maven repository, allowing Maven and other repository clients to request artifacts by canonical module coordinate.
+
+Start the repository proxy on a fixed local port:
 
 ```sh
 jig maven serve --listen 127.0.0.1:8080
 ```
 
-The repository URL is written to standard output and request logs are written to standard error. Configure the URL as a normal Maven repository, then request modules through their canonical coordinates:
+The repository URL is written to standard output, while request and resolution traces are written to standard error. The proxy uses the repositories and credentials from the Maven settings described below.
+
+Configure the URL as a Maven repository and request the canonical coordinate:
 
 ```sh
 mvn dependency:get \
@@ -66,65 +130,63 @@ mvn dependency:get \
   -DremoteRepositories=jig::default::http://127.0.0.1:8080/
 ```
 
-The proxy serves ordinary Maven artifacts and metadata. Clients do not need a custom artifact type or extension.
+For this request, the proxy locates `org.slf4j:slf4j-api:2.0.17` and serves it under the canonical coordinate `org.slf4j:org.slf4j:2.0.17`.
 
-## Module POMs
+For a canonical coordinate, the proxy serves:
 
-Generate a Maven reactor for IDE import and other tools that understand the Maven project model:
+- The published JAR without modifying its contents
+- A generated POM whose dependencies use canonical module coordinates
+- Generated Maven version metadata and checksum files
+- A `<artifactId>-<version>.jar.hash` resource containing the module content hash
+
+For an explicit module, the generated POM dependencies come from its `requires` directives. For an automatic module, they come from the selected Maven dependency graph.
+
+The `.jar.hash` resource contains one line in this form:
+
+```text
+module:sha256:<digest>
+```
+
+This is not a hash of the JAR file itself. It hashes the ordered module resource names and contents using the JDK `ModuleHashes` algorithm. For example, the hash for `org.slf4j:org.slf4j:2.0.17` is available at:
+
+```text
+/org/slf4j/org.slf4j/2.0.17/org.slf4j-2.0.17.jar.hash
+```
+
+## Generate a Maven reactor
+
+To import selected source modules as a Maven reactor:
 
 ```sh
 cd /path/to/project
 
 jig --module-source-path src \
-  -m com.example.app \
+  --module com.example.app \
   --generate-module-poms .
 ```
 
-The root must be a common ancestor of every selected source module. The command merges the reactor into its `pom.xml` and writes `module-info.pom` beside each selected `module-info.java`. Maven accepts these explicit POM paths as reactor modules.
+The final argument is the reactor root and must contain every source module in the resolved graph.
 
-The root defaults to the coordinate `local:<directory-name>-parent:0` when its POM does not provide coordinates. Module POMs use canonical module coordinates with version `0`. Each module directory is configured as its Java source and resource root. Java sources, module metadata, and Maven output are excluded from resource copying. The module's configured release determines the Maven compiler language level.
+The command updates the root `pom.xml`, writes `module-info.pom` beside each selected `module-info.java`, and writes `.mvn/maven.config`. Import the root `pom.xml` into the IDE.
 
-The command also writes `.mvn/maven.config`, configuring the resolved module repository as `maven.repo.local.tail`. Static dependencies are included and dependency sources are resolved into that repository before import.
+The generated Maven configuration makes the resolved dependencies and their sources available from `jig`'s local module repository; the repository proxy does not need to be running.
 
-## Module naming
-
-Module identity is selected in this order:
-
-1. The name in `module-info.class`
-2. `Automatic-Module-Name` in the JAR manifest
-3. A Java module name established by the latest published version of the artifact
-4. A valid name from the OSGi `Bundle-SymbolicName` manifest header
-5. A name derived from the Maven coordinates
-
-Consulting the latest published version allows an older unnamed JAR to use a Java module name adopted by a newer release. OSGi directives and attributes are not part of the module name and do not override an explicit Java module identity.
-
-When no published version or manifest supplies a name, the group ID and artifact ID are normalized using rules [similar to the JDK](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/module/ModuleFinder.html#automatic-modules-heading). Duplicate prefixes are removed:
-
-| Maven coordinate | Derived module name |
-|---|---|
-| `com.github.ricksbrown:cowsay` | `com.github.ricksbrown.cowsay` |
-| `com.netflix.spectator:spectator-api` | `com.netflix.spectator.api` |
-| `com.netflix.spectator:spectator-ext-jvm` | `com.netflix.spectator.ext.jvm` |
-| `org.ow2.asm:asm` | `org.ow2.asm` |
-| `org.apache.commons:commons-lang3` | `org.apache.commons.lang3` |
-| `org.junit.platform:junit-platform-commons` | `org.junit.platform.commons` |
-| `javax.annotation:jsr-275` | `javax.annotation.jsr275` |
-| `commons-cli:commons-cli` | `commons.cli` |
+Later invocations replace the generated `module-info.pom` files and `.mvn/maven.config`. In an existing root POM, the generated reactor replaces the packaging and module list while retaining its coordinates and descriptive metadata.
 
 ## Maven settings
 
-Repository configuration is read from the distribution settings at:
-
-```text
-$JAVA_HOME/conf/com.netflix.tools.jig/settings.xml
-```
-
-and merged with user settings from:
+`jig` reads repositories, mirrors, credentials, and local repository configuration from:
 
 ```text
 ~/.m2/settings.xml
 ```
 
-Normal Maven global and user precedence applies. Distribution settings define repository topology, mirrors, and server IDs. User settings provide credentials, local repository configuration, and other user-specific values. To encrypt credentials, follow Maven 3's [password encryption guide](https://maven.apache.org/guides/mini/guide-encryption.html) and keep the generated master password in `~/.m2/settings-security.xml`.
+A toolchain distribution can provide additional settings at:
 
-When no distribution settings file is present, Maven Central and the user settings remain available.
+```text
+$JAVA_HOME/conf/com.netflix.tools.jig/settings.xml
+```
+
+The two files are merged using Maven's normal global and user settings precedence. When the distribution file is absent, Maven Central remains available.
+
+Encrypted credentials use Maven 3's [password encryption](https://maven.apache.org/guides/mini/guide-encryption.html), with the master password stored in `~/.m2/settings-security.xml`.
