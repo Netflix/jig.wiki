@@ -68,6 +68,12 @@ A matching `<module-name>.pom` can supply the project name, description, URL, li
 
 ## Install and deploy
 
+```text
+jig maven install [--module-version <version>] <artifact-directory>
+jig maven deploy [--module-version <version>] --repository <id=uri|path> [--sign] <artifact-directory>
+jig maven deploy-central [--module-version <version>] [--name <name>] [--manual] <artifact-directory>
+```
+
 `jig maven install` and `jig maven deploy` consume a directory of flat, module-named artifacts. The main JAR must contain `module-info.class` with a module version. Optional resources use `-sources.jar`, `-javadoc.jar`, and `.jmod` suffixes. Publication metadata uses a `.pom` file with the same basename as the main JAR.
 
 A consumer POM is generated from each module descriptor. Non-system `requires` directives become Maven dependencies. A plain `requires static` becomes an optional compile dependency. Because Maven cannot express a dependency that is transitive at compile time but optional at runtime, `requires static transitive` remains non-optional so downstream compilation continues to work. `jig` still uses the module descriptor to omit either static form from runtime resolution. Dependencies outside the artifact directory are mapped back to their original Maven coordinates through the same [module-location contract](Maven-Module-Namespace#module-location) used for resolution.

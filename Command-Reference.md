@@ -2,10 +2,12 @@
 
 ```text
 jig [options]
+jig gradle --root-project-dir <directory> [options]
+jig maven --project-base-dir <directory> [options]
 jig maven install <artifact-directory>
 jig maven deploy --repository <id=uri|path> [--sign] <artifact-directory>
 jig maven deploy-central [--name <name>] [--manual] <artifact-directory>
-jig maven serve [--listen <host:port>]
+jig serve [--listen <host:port>]
 ```
 
 Resolution accepts the familiar JDK options `--module-path`, `--module-source-path`, and `--module`. Use `--add-modules` to add unversioned roots satisfied by the module graph, or `--add-requires <module>@<version>` to supply a version explicitly.
@@ -16,4 +18,6 @@ Use `-r, --resolve-options` to write standard JDK options to standard output, or
 
 Source-module outputs unused for seven days are removed automatically when that module is next compiled.
 
-Use `--help` for the complete option reference.
+See [Build tool projects](Build-Tool-Projects) for Maven and Gradle discovery, argument resolution, and caching. See [Publishing modules](Publishing-Modules) for artifact publication.
+
+Use `--help`, `gradle --help`, or `maven --help` for the corresponding option reference.
