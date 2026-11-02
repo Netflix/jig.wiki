@@ -20,6 +20,8 @@ Dependency versions also participate in transitive resolution. Conflicts follow 
 
 Without `@release`, compilation uses the consuming toolchain's default release. Preview features require `@release` to match the running JDK.
 
+`@release 8` requires a multi-release source layout: place `module-info.java` in `META-INF/versions/9/`, keep ordinary sources at the module root, and declare `Multi-Release: true` in `META-INF/MANIFEST.MF`.
+
 ## Runtime access
 
 Following [Integrity by Default](https://openjdk.org/jeps/8305968), runtime access that can weaken module integrity must be authorized by a selected root module.
