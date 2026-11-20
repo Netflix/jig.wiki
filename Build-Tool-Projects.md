@@ -107,7 +107,11 @@ Discovery and argument resolution share a persistent cache. Answers for differen
 
 A cache hit returns the previous answer without invoking Maven or Gradle, including any tasks that would prepare outputs. It does not verify that those outputs exist or are current.
 
-Changes to reported build inputs invalidate an answer. Other changes, such as environment changes or updated dynamic dependencies, require `--refresh`:
+Changes to reported build inputs invalidate an answer. Gradle tracks build and applied scripts, project/user properties, native and Nebula dependency locks (including configured locations and overrides), default/imported version catalogs, wrapper configuration, and JDK metadata. Creating or removing tracked inputs also invalidates an answer; legacy lock directories track changes to their contents. Maven tracks its project/configuration files, toolchain configuration, wrapper metadata, and build JVM metadata.
+
+The build launcher's relevant environment and executable selection are cache inputs. The runtime hosting `jig` is not: moving a standalone tool bundle does not by itself invalidate build answers. A configured compiler toolchain does not remove the build JVM as an input, since build configuration can depend on that JVM independently of compiler selection.
+
+Changes to other files read by build logic, untracked environment variables, or updated dynamic dependencies require `--refresh`:
 
 ```sh
 jig gradle --root-project-dir . --list-project-paths --refresh
